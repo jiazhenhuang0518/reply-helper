@@ -24,6 +24,18 @@ export function renderSettings(app, sec) {
       <div id="keyMsg" class="small"></div>
     </div>
 
+    <div class="card" id="wechat">
+      <h3>📱 在微信里直接用（iPhone）</h3>
+      <p class="small">装好后，在微信聊天界面<b>敲两下手机背面</b>，就会弹出「读懂她」和 3 条回复，点一条自动复制，不用切到这个网页。用的是 iPhone 自带的${term("快捷指令")}。</p>
+      <ol class="steps">
+        <li>用 iPhone 的 <b>Safari</b> 打开本页，点下面「下载快捷指令」→ 打开 →「添加快捷指令」，按提示粘贴你的 DeepSeek 密钥。</li>
+        <li>打开 iPhone 设置 → 辅助功能 → 触控 → ${term("轻点背面")} → 轻点两下 → 选「高情商回复」。</li>
+        <li>在微信聊天界面敲两下背面。第一次会问能不能截屏、能不能连接 api.deepseek.com，都选「始终允许」。</li>
+        <li>点一条回复 → 回到输入框长按「粘贴」，改成你的口气再发。</li>
+      </ol>
+      <a class="btnlike primary" href="shortcut/高情商回复.shortcut" download="高情商回复.shortcut">下载快捷指令</a>
+      <p class="muted small">也可以在相册里把聊天截图「分享」→「高情商回复」。在电脑上的话，把下载的文件 AirDrop 到手机也行。</p>
+    </div>
     <div class="card">
       <h3>关于我（可选）</h3>
       <p class="muted small">你的职业、爱好、最近在干嘛。AI 只会用这里写的事，不会替你编经历。</p>
@@ -46,7 +58,7 @@ export function renderSettings(app, sec) {
       <p class="small">她的消息和截图会发给 DeepSeek 生成回复。密钥、档案、聊天记忆只存在<b>这台设备的浏览器</b>里，不上传到别处，别的设备看不到。</p>
       <button type="button" class="ghost sm danger" id="wipe">清空这台设备上的全部数据</button>
     </div>
-    ${honest(["按标价估算：flash 每条回复约 ¥0.002~0.01，开「想得更细」约贵 3~5 倍；工作日 9-12 点、14-18 点之外半价。", "密钥存在浏览器里，别在公用电脑上填。"])}`;
+    ${honest(["按标价估算：flash 每条回复约 ¥0.002~0.01，开「想得更细」约贵 3~5 倍；工作日 9-12 点、14-18 点之外半价。", "密钥存在浏览器里，别在公用电脑上填。", "快捷指令版看的是整屏截图，屏幕上别的内容也会一起发给 DeepSeek；它不用档案和聊天记忆，想要更贴她的回复用网页版。", "快捷指令版只能在 iPhone 上用；网页和快捷指令的密钥要各填一次。"])}`;
 
   const msg = $("#keyMsg", sec);
   async function test() {

@@ -168,3 +168,8 @@ details.more > summary { cursor: pointer; color: var(--muted); padding: 6px 0; }
 /* 主按钮一直浮在底部导航上面，展开「更多」后也不用往下翻 */
 #go { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px); z-index: 4; box-shadow: 0 6px 24px rgba(0,0,0,.55); }
 @media (min-width: 900px) { #go { bottom: 12px; } }
+
+a.btnlike { display: inline-block; text-decoration: none; border-radius: 10px; padding: 10px 16px; font-weight: 600; }
+a.btnlike.primary { background: var(--ac); color: #1a0f10; }
+button.wx { margin: 0 0 4px; }
+#wechat { scroll-margin-top: 70px; }

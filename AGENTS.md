@@ -13,6 +13,13 @@
 - `app/js/image.js` 截图压到宽 1080、长图切段，转 JPEG data URL。
 - 术语词典 `app/js/glossary.js` + `term("名词")`（UI 四件套）。
 
+## 快捷指令版（在微信里用，iPhone）
+- `node tools/build_shortcut.mjs` 生成并签名 `app/shortcut/高情商回复.shortcut`（`shortcuts sign --mode anyone`，要本机登录 iCloud）。提示词用 `core.js` 的 `SHORTCUT_PROMPT`（共用 `PRINCIPLES`），一张截图一次请求，输出扁平 `{summary, replies[3]}` 给「从列表中选取」用。
+- 流程：有分享进来的图就用、否则截屏 → 宽 1080 → JPEG → base64（**必须** `WFBase64LineBreakMode: None`，否则 JSON 非法）→ 文本拼请求体 → POST → 文字里含 `"error"` 就弹「没成功」并停止（**新版快捷指令取不存在的键会直接报错**，所以先查文字）→ choices→第一项→message.content→转字典 → 选单（顶部 summary）→ 拷贝 → 通知。
+- 密钥用导入问题 `WFWorkflowImportQuestions`（ActionIndex 1 的 gettext），文件里不带密钥。
+- Mac 实测：`node tools/build_shortcut.mjs --test-url http://localhost:8790/api/chat/completions` 生成 `tests/shortcut/高情商回复测试.shortcut`（不问密钥、走 dev_server、最后「输出」不弹选单）→ 用户在 Mac 点「添加」（本机不给 osascript 辅助访问，自动点不了）→ `shortcuts run <ID> -i tests/sample_chat.png -o /tmp/x`（输出是目录，每条一个文件）。`touch tests/.force_wrong_key` 让 dev_server 用错密钥测报错分支。
+- 改了 `PRINCIPLES` / `SHORTCUT_PROMPT` 要重新跑 build_shortcut.mjs 再发布；手机上要删掉旧的快捷指令重新导入才生效。
+
 ## 接口事实（2026-12-19 查官方文档）
 - `https://api.deepseek.com/chat/completions` 允许浏览器跨域直接调（实测 OPTIONS 返回 `access-control-allow-origin`）。
 - 模型 `deepseek-flash`（V4.1-Flash，能看图）和 `deepseek-v4-pro`（看不了图）。思考模式默认开，要用 `thinking: {type: "disabled"}` 关。
@@ -30,8 +37,8 @@
 
 ## 升级雷达
 > 全局升级雷达每周一 9:30 读这一节，查新版本和更强的同类，只出周报不改代码。格式见 `~/Desktop/升级雷达/使用说明.md`。
-- 现在用：纯静态 PWA（原生 ES 模块）+ DeepSeek API（deepseek-flash，JSON Output + 图像理解）
+- 现在用：纯静态 PWA（原生 ES 模块）+ DeepSeek API（deepseek-flash，JSON Output + 图像理解）+ iOS 快捷指令（程序生成 plist + `shortcuts sign`）
 - 搜同类：AI 聊天回复助手；高情商回复 生成器；chat reply suggestion screenshot
-- 盯仓库：无
+- 盯仓库：electrikmilk/cherri（快捷指令编程语言，v3.0.0 于 2026-12-18 发布，满 2 周后可考虑改用它生成快捷指令）
 - 盯包：无
 - 解释器：浏览器（无 Node 运行时依赖；测试用 node 22）

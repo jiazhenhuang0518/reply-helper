@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "jiazhenhuang0518/reply-helper"
-SKIP_DIRS = {"tests/shots", "node_modules", ".git", "__pycache__", ".factory"}
+SKIP_DIRS = {"tests/shots", "tests/shortcut", "node_modules", ".git", "__pycache__", ".factory"}
 SKIP_NAMES = {".DS_Store"}
 CO_AUTHOR = "Co-authored-by: factory-droid[bot] <138933559+factory-droid[bot]@users.noreply.github.com>"
 

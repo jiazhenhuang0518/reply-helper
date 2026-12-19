@@ -25,7 +25,7 @@ class H(SimpleHTTPRequestHandler):
             return
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         auth = self.headers.get("Authorization", "")
-        if auth == "Bearer sk-wrongwrongwrong":
+        if auth == "Bearer sk-wrongwrongwrong" or (APP.parent / "tests" / ".force_wrong_key").exists():
             key = "sk-wrongwrongwrong"  # 用来测「密钥不对」
         else:
             key = KEY
