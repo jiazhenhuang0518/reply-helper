@@ -59,6 +59,7 @@ export function renderReply(app, sec) {
   const memN = (p.chat || []).length;
   sec.innerHTML = `
     ${intro(`正在回 <b>${esc(p.name || "她")}</b>。把她发的消息粘进来（或传聊天截图），AI 先读懂她，再给 3 条回复。`)}
+    <button type="button" class="ghost sm wx" data-go="settings" data-anchor="wechat">📱 想在微信里敲两下背面就出回复？</button>
     <label class="lbl" for="her">她刚发的</label>
     <textarea id="her" rows="3" placeholder="比如：今天加班到好晚，累死了😩">${esc(draft.get("her"))}</textarea>
     <div class="row gap">

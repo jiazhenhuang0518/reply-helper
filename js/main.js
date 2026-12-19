@@ -65,7 +65,12 @@ document.addEventListener("click", (e) => {
   const tab = e.target.closest("[data-tab]");
   if (tab) return app.go(tab.dataset.tab);
   const go = e.target.closest("[data-go]");
-  if (go) return app.go(go.dataset.go);
+  if (go) {
+    app.go(go.dataset.go);
+    const a = go.dataset.anchor && document.getElementById(go.dataset.anchor);
+    if (a) a.scrollIntoView({ block: "start" });
+    return;
+  }
   if (e.target.closest("#who")) return whoSheet();
 }, true);
 
