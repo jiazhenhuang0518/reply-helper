@@ -1,5 +1,5 @@
 // 离线缓存：软件本身存在手机里，打开更快；AI 请求直接走网络
-const VERSION = "hq-297ed87124";
+const VERSION = "hq-3201013dca";
 const SHELL = [
   "./",
   "index.html",

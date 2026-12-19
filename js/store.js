@@ -12,7 +12,7 @@ export class Store {
     try { s = JSON.parse(ls.getItem(KEY) || "null"); } catch {}
     this.s = s && typeof s === "object" ? s : {};
     this.s.profiles = Array.isArray(this.s.profiles) ? this.s.profiles : [];
-    this.s.prefs = { model: "deepseek-flash", think: false, base: "", me: "", ...(this.s.prefs || {}) };
+    this.s.prefs = { model: "deepseek-flash", think: false, base: "", me: "", voice: null, ...(this.s.prefs || {}) };
     if (!this.s.profiles.length) this.addProfile({ name: "她" }, false);
     if (!this.profile(this.s.active)) this.s.active = this.s.profiles[0].id;
   }
@@ -22,6 +22,8 @@ export class Store {
   set key(v) { v ? this.ls.setItem(KKEY, v.trim()) : this.ls.removeItem(KKEY); }
   get prefs() { return this.s.prefs; }
   setPref(k, v) { this.s.prefs[k] = v; this.save(); }
+  // 我的口吻 {raw, card, examples, t}
+  setVoice(patch) { this.s.prefs.voice = { raw: "", card: "", examples: [], ...(this.s.prefs.voice || {}), ...patch, t: Date.now() }; this.save(); }
 
   get profiles() { return this.s.profiles; }
   profile(id) { return this.s.profiles.find((p) => p.id === id) || null; }

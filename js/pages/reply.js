@@ -1,5 +1,5 @@
 // 「回她」页：粘贴她的话 / 截图识别 → 读懂她 + 3 条回复，点一下复制并记进聊天记忆
-import { buildReplyMessages, parseChatLines, chatToText, splitOcr, normalizeReply, OCR_PROMPT, MEMORY_SEND } from "../core.js";
+import { buildReplyMessages, parseChatLines, chatToText, splitOcr, normalizeReply, voiceText, OCR_PROMPT, MEMORY_SEND } from "../core.js";
 import { chatJson, costYuan } from "../ai.js";
 import { fileToSlices } from "../image.js";
 import { esc, $, $$, term, intro, honest, toast, copyText, fmtAgo } from "../ui.js";
@@ -76,10 +76,11 @@ export function renderReply(app, sec) {
       <div class="seg small">${GOALS.map((g) => `<button type="button" data-goal="${esc(g)}">${esc(g)}</button>`).join("")}</div>
     </details>
     <button type="button" class="primary big" id="go">帮我回</button>
+    ${voiceText(st.prefs.voice) ? `<p class="muted small center">🗣️ 照${term("我的口吻", "你的口吻")}写</p>` : `<button type="button" class="ghost sm wx" data-go="settings" data-anchor="voice">🗣️ 想让回复更像你本人说话？设一下「我的口吻」</button>`}
     <div id="out"></div>
     ${honest([
       "AI 只看得到你给的这几句话和档案，看不到她的表情和语气，「读懂她」是猜测，别全信。",
-      "回复是参考稿，最好改成你自己的说话习惯再发；一直用 AI 的口吻，见面时反差会很大。",
+      "回复是参考稿。在「设置 → 我的口吻」贴上你平时发的消息，AI 会照你的说法写，见面时反差小很多；发之前还是顺手改成你此刻想说的。",
       "真诚比技巧重要：她明确拒绝或不舒服时，AI 会建议收住，别硬追。",
       "她的消息会发给 DeepSeek 生成回复；档案、聊天记忆、密钥只存在这台设备的浏览器里。",
     ])}`;
@@ -122,7 +123,7 @@ export function renderReply(app, sec) {
     try {
       const { obj, usage } = await chatJson({
         ...app.aiOpts(),
-        messages: buildReplyMessages({ profile: p, me: st.prefs.me, memory: p.chat, pasted, her: text, goal: goal.value }),
+        messages: buildReplyMessages({ profile: p, me: st.prefs.me, voice: st.prefs.voice, memory: p.chat, pasted, her: text, goal: goal.value }),
       });
       const res = normalizeReply(obj);
       st.remember(p.id, [...pasted, ...parseChatLines(text).map((m) => ({ ...m, who: "她" }))]);

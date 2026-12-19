@@ -5,13 +5,14 @@ export const STAGES = ["刚加上好友", "聊过几次", "聊得来", "约过�
 export const STYLES = ["幽默接梗", "温柔走心", "推进一步"];
 export const MEMORY_KEEP = 40;   // 每个人最多记住多少条聊天
 export const MEMORY_SEND = 16;   // 每次带给 AI 多少条
+export const VOICE_MARK = "@@VOICE@@"; // 快捷指令生成时换成「我的口吻」那一栏
 
 // 网页版和快捷指令共用的回复原则
 export const PRINCIPLES = `你是一位情商很高、真诚的恋爱沟通教练，帮用户（男生）回复他正在追的女生发来的微信消息。
 
 原则：
 1. 真诚有分寸：不 PUA、不打压贬低、不撒谎、不操控情绪；不替用户编造他没说过的经历和身份；尊重她的边界。
-2. 像真人发微信：口语、简短，长度和她差不多（她发一句，你也别回一大段）；表情最多 1 个，可以不用。
+2. 像真人发微信：口语、简短，长度和她差不多（她发一句，你也别回一大段）。给了「我平时说话的样子」就照着他的用词、口头禅、语气词、句子长短、标点和表情习惯来写，让人看不出是 AI 写的，像他本人打的字（只学说法，不照搬内容；他的口头禅如果油腻也别学）；没给就用普通年轻人的微信口语，表情最多 1 个。
 3. 先接住情绪再说事：她抱怨、累、难过时先共情，不讲道理、不急着给建议。
 4. 给她好接的话头：接梗、轻松提问、分享一件小事；不要查户口式连环问。
 5. 看兴趣度推进：兴趣高时给具体、低压力的邀约（时间+做什么）；兴趣低时降温、少主动、留空间。
@@ -36,7 +37,69 @@ export const SHORTCUT_PROMPT = `${PRINCIPLES}
 只输出 json，格式：
 {"summary":"读懂她：情绪……｜兴趣度 3/5｜潜台词……｜别说：……","replies":["幽默接梗的回复","温柔走心的回复","推进一步的回复（不适合推进时换成得体收住的回复）"]}
 
-summary 控制在 80 字以内。replies 正好 3 条，每条是可以直接发出去的话，不要加序号和风格名。全部用中文。`;
+summary 控制在 80 字以内。replies 正好 3 条，每条是可以直接发出去的话，不要加序号和风格名。全部用中文。
+
+【我平时说话的样子】（空着就用普通年轻人的微信口语）${VOICE_MARK}`;
+
+// 「我的口吻」：贴进来的我平时真发过的消息 → AI 总结成口吻卡 + 挑代表性原话，生成回复时一起带上
+export const VOICE_MAX = 80;   // 最多留多少条原话
+export const VOICE_SEND = 20;  // 每次带给 AI 多少条例句
+
+export const VOICE_PROMPT = `下面是用户（男生）平时在微信上真实发出去的消息，一行一条（跟谁聊的都有）。请总结他的说话习惯，好让 AI 以后替他写回复时，读起来就像他本人打的字。
+只总结说话方式，不评价内容和人品。
+
+只输出 json：{"card":"口吻卡","examples":["原话1","原话2"]}
+card：120 字以内，用分号隔开，写清这些（样本里真有的才写）：常用口头禅和语气词；句子长短、爱不爱拆成几条发；标点习惯（用不用句号问号、爱用空格或波浪号、连打哈哈哈的长度）；表情和颜文字；整体语气（贫、直、冷幽默、温和……）；网络用语、方言、中英混用。
+examples：从样本里原样挑 12~20 条最能代表他说话方式的，一个字都不要改；优先挑有特点的日常聊天，不挑带电话、地址、全名这类隐私的。`;
+
+// 贴进来的文字 → 我说的话（「她：」「他：」「对方：」开头的行跳过，「我：」开头的去掉前缀，没前缀的都算我说的）
+export function parseVoiceSamples(text) {
+  const out = [];
+  const seen = new Set();
+  for (const raw of String(text || "").split(/\n+/)) {
+    let line = raw.trim();
+    const m = line.match(/^(她|他|对方|我)\s*[:：]\s*(.*)$/);
+    if (m) { if (m[1] !== "我") continue; line = m[2].trim(); }
+    if (!line || line.length > 120 || seen.has(line)) continue;
+    seen.add(line);
+    out.push(line);
+  }
+  return out.slice(-VOICE_MAX);
+}
+
+// AI 的总结 → {card, examples}；examples 只留样本里真有的原话，防止 AI 改写或编造
+export function normalizeVoice(obj, samples) {
+  const r = obj && typeof obj === "object" ? obj : {};
+  const card = clean(r.card).slice(0, 300);
+  const have = new Map(samples.map((s) => [clean(s), s]));
+  const seen = new Set();
+  const examples = (Array.isArray(r.examples) ? r.examples : [])
+    .map((x) => have.get(clean(x)))
+    .filter((x) => x && !seen.has(x) && seen.add(x))
+    .slice(0, VOICE_SEND);
+  if (!card) throw new Error("AI 没总结出口吻，多贴几条再试");
+  return { card, examples: examples.length ? examples : samples.slice(-VOICE_SEND) };
+}
+
+// 带给 AI 的口吻说明；没总结过就直接用最近的原话
+export function voiceText(v) {
+  if (!v) return "";
+  const card = clean(v.card);
+  const ex = (Array.isArray(v.examples) && v.examples.length ? v.examples : parseVoiceSamples(v.raw).slice(-VOICE_SEND))
+    .map((s) => String(s).trim()).filter(Boolean).slice(0, VOICE_SEND);
+  if (!card && !ex.length) return "";
+  return [card ? `口吻：${card}` : "", ex.length ? `我真发过的消息（一行一条）：\n${ex.join("\n")}` : ""].filter(Boolean).join("\n");
+}
+
+// 给快捷指令用的单行版本：快捷指令是把它直接拼进 JSON 字符串里的，所以去掉引号、反斜杠和换行
+export function shortcutVoice(v) {
+  return voiceText(v)
+    .replace(/\\/g, "")
+    .replace(/"/g, "”")
+    .replace(/\s*[\r\n]+\s*/g, " ｜ ")
+    .replace(/[\u0000-\u001f\u2028\u2029]/g, " ")
+    .slice(0, 1200);
+}
 
 export const OCR_PROMPT = `下面是聊天截图（微信 / QQ 等，可能是一张长图切成的几段，按顺序给出）。请按从上到下的顺序识别每一条消息。
 右边的气泡（通常是绿色或蓝色）是“我”发的，左边的是“她”发的。
@@ -97,11 +160,13 @@ export function profileBlock(p) {
 }
 
 // 拼成发给 AI 的消息
-export function buildReplyMessages({ profile, me, memory, pasted, her, goal }) {
+export function buildReplyMessages({ profile, me, voice, memory, pasted, her, goal }) {
   const ctx = pasted && pasted.length ? pasted : (memory || []).slice(-MEMORY_SEND);
+  const vt = voiceText(voice);
   const parts = [
     `【她的档案】\n${profileBlock(profile)}`,
     clean(me) ? `【关于我（只能用这里写的，别编）】\n${clean(me)}` : "",
+    vt ? `【我平时说话的样子】（3 条回复都照这个口吻写：用词、语气词、句子长短、标点、表情跟我一样；只学说法，别照搬内容）\n${vt}` : "",
     ctx.length ? `【之前的聊天（从早到晚）】\n${chatToText(ctx)}` : "【之前的聊天】（没有）",
     `【她刚发来的】\n${String(her || "").trim()}`,
     clean(goal) ? `【我这次想达到】\n${clean(goal)}` : "",
