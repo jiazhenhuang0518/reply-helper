@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 // 生成「高情商回复」iOS 快捷指令：截屏（或分享进来的图）→ DeepSeek 看图 → 读懂她 + 3 条回复 → 选一条复制
-// 用法：node tools/build_shortcut.mjs [--test-url http://localhost:8790/api/chat/completions]
-// 正式版：导入时问密钥（文件里不带密钥），签名后放到 app/shortcut/高情商回复.shortcut
+// 用法：node tools/build_shortcut.mjs [--test-url http://localhost:8790/api/chat/completions [--test-voice 口吻文件]]
+// 正式版：导入时问密钥和「我的口吻」（文件里不带密钥），签名后放到 app/shortcut/高情商回复.shortcut
 // 测试版（--test-url）：不带密钥问题、最后直接输出结果不弹选单，给 Mac 上 `shortcuts run` 自动测
-import { writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { writeFileSync, mkdirSync, rmSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SHORTCUT_PROMPT } from "../app/js/core.js";
+import { SHORTCUT_PROMPT, VOICE_MARK } from "../app/js/core.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
 const testUrl = argv.includes("--test-url") ? argv[argv.indexOf("--test-url") + 1] : "";
+const testVoice = argv.includes("--test-voice") ? readFileSync(argv[argv.indexOf("--test-voice") + 1], "utf8") : "";
 const NAME = testUrl ? "高情商回复测试" : "高情商回复";
 const OBJ = "\uFFFC";
 
@@ -34,7 +35,7 @@ function tstr(...parts) {
 const act = (identifier, params = {}) => ({ WFWorkflowActionIdentifier: identifier, WFWorkflowActionParameters: params });
 
 const K = id(), G1 = id(), IF1 = id(), RS = id(), CV = id(), B64 = id(), BODY = id(), RESP = id(), ERR = id(), G2 = id(),
-  RTXT = id(), CH = id(), FI = id(), CT = id(), DJ = id(), SUM = id(), REP = id(), PICK = id();
+  RTXT = id(), CH = id(), FI = id(), CT = id(), DJ = id(), SUM = id(), REP = id(), PICK = id(), V = id(), VR = id();
 
 // 请求体：先用占位符生成合法 JSON，再把占位符换成 base64 变量
 const MARK = "@@B64@@";
@@ -48,7 +49,10 @@ const body = JSON.stringify({
     { role: "user", content: [{ type: "image_url", image_url: { url: "data:image/jpeg;base64," + MARK } }] },
   ],
 });
-const [bodyA, bodyB] = body.split(MARK);
+// 文字顺序：system（含口吻占位）在前，user（含图片占位）在后
+const parts = body.split(new RegExp(`${VOICE_MARK}|${MARK}`));
+if (parts.length !== 3 || body.indexOf(VOICE_MARK) > body.indexOf(MARK)) throw new Error("请求体占位符不对");
+const [bodyA, bodyB, bodyC] = parts;
 
 const headers = (items) => ({
   Value: {
@@ -64,6 +68,10 @@ const headers = (items) => ({
 const actions = [
   act("is.workflow.actions.comment", { WFCommentActionText: "高情商回复：在微信聊天界面运行（建议设成「轻点背面两下」），或在相册里把聊天截图分享给它。密钥只存在这个快捷指令里。" }),
   ...(testUrl ? [] : [act("is.workflow.actions.gettext", { UUID: K, WFTextActionText: "" })]),
+  act("is.workflow.actions.comment", { WFCommentActionText: "↓ 下面是我的口吻（网页「设置 → 我的口吻 → 复制给快捷指令」后粘到这里替换；可以留空）" }),
+  act("is.workflow.actions.gettext", { UUID: V, WFTextActionText: testVoice }),
+  // 口吻是直接拼进 JSON 字符串的：引号、反斜杠、换行会让请求体坏掉，统一换成空格
+  act("is.workflow.actions.text.replace", { UUID: VR, WFInput: tstr(out(V, "Text")), WFReplaceTextFind: '["\\\\\\r\\n\\t]', WFReplaceTextReplace: " ", WFReplaceTextRegularExpression: true, WFReplaceTextCaseSensitive: false }),
   // 有分享进来的图就用它，没有就截屏
   act("is.workflow.actions.conditional", { GroupingIdentifier: G1, WFControlFlowMode: 0, WFCondition: 100, WFInput: { Type: "Variable", Variable: att(EXT) } }),
   act("is.workflow.actions.getvariable", { WFVariable: att(EXT) }),
@@ -74,7 +82,7 @@ const actions = [
   act("is.workflow.actions.image.convert", { UUID: CV, WFInput: att(out(RS, "Resized Image")), WFImageFormat: "JPEG", WFImageCompressionQuality: 0.75, WFImagePreserveMetadata: false }),
   // 不换行：默认每 76 字符换行会让 JSON 字符串非法
   act("is.workflow.actions.base64encode", { UUID: B64, WFInput: att(out(CV, "Converted Image")), WFEncodeMode: "Encode", WFBase64LineBreakMode: "None" }),
-  act("is.workflow.actions.gettext", { UUID: BODY, WFTextActionText: tstr(bodyA, out(B64, "Base64 Encoded"), bodyB) }),
+  act("is.workflow.actions.gettext", { UUID: BODY, WFTextActionText: tstr(bodyA, out(VR, "Updated Text"), bodyB, out(B64, "Base64 Encoded"), bodyC) }),
   act("is.workflow.actions.downloadurl", {
     UUID: RESP,
     WFURL: testUrl || "https://api.deepseek.com/chat/completions",
@@ -128,6 +136,12 @@ const workflow = {
     Category: "Parameter",
     ParameterKey: "WFTextActionText",
     Text: "粘贴你的 DeepSeek 密钥（sk- 开头那串，在 platform.deepseek.com → API keys 创建）",
+    DefaultValue: "",
+  }, {
+    ActionIndex: 3,
+    Category: "Parameter",
+    ParameterKey: "WFTextActionText",
+    Text: "我的口吻（可以留空）：在网页「设置 → 我的口吻」点「复制给快捷指令」，粘到这里，回复就照你的说话习惯写",
     DefaultValue: "",
   }],
   WFWorkflowActions: actions,

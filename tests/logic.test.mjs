@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   parseChatLines, chatToText, mergeChat, buildReplyMessages, extractJson, normalizeReply,
   parseReply, splitOcr, sliceRects, humanError, SYSTEM_PROMPT, MEMORY_SEND,
+  parseVoiceSamples, normalizeVoice, voiceText, shortcutVoice, SHORTCUT_PROMPT, VOICE_MARK,
 } from "../app/js/core.js";
 import { chat, chatJson, costYuan } from "../app/js/ai.js";
 import { Store } from "../app/js/store.js";
@@ -136,4 +137,47 @@ test("本地存储：默认有一个人；增删改、记住我复制的（换�
   assert.notEqual(st2.active.id, p.id);
   st2.wipe();
   assert.equal(new Store(ls).key, "");
+});
+
+test("我的口吻：只留我说的话、去前缀、去重", () => {
+  const s = parseVoiceSamples("她：在干嘛\n我：哈哈哈哈 绝了\n对方: 周末呢\n害 我也刚下班\n哈哈哈哈 绝了\n\n" + "x".repeat(130));
+  assert.deepEqual(s, ["哈哈哈哈 绝了", "害 我也刚下班"]);
+});
+
+test("我的口吻：AI 挑的例句只认样本里真有的", () => {
+  const samples = ["哈哈哈哈 绝了", "害 我也刚下班", "冲"];
+  const v = normalizeVoice({ card: "爱用哈哈哈；句子短", examples: ["哈哈哈哈  绝了", "编出来的一句", "冲", "冲"] }, samples);
+  assert.equal(v.card, "爱用哈哈哈；句子短");
+  assert.deepEqual(v.examples, ["哈哈哈哈 绝了", "冲"]);
+  assert.deepEqual(normalizeVoice({ card: "短", examples: ["都是编的"] }, samples).examples, samples);
+  assert.throws(() => normalizeVoice({ examples: [] }, samples), /没总结出/);
+});
+
+test("我的口吻：进回复提示词；没总结过就用原话；没填不加", () => {
+  const base = { profile: { name: "小雨" }, memory: [], pasted: [], her: "好累" };
+  const withCard = buildReplyMessages({ ...base, voice: { raw: "a", card: "爱用哈哈哈", examples: ["哈哈哈哈 绝了"] } })[1].content;
+  assert.match(withCard, /【我平时说话的样子】/);
+  assert.match(withCard, /口吻：爱用哈哈哈\n我真发过的消息（一行一条）：\n哈哈哈哈 绝了/);
+  const rawOnly = buildReplyMessages({ ...base, voice: { raw: "她：嗯\n冲\n害" } })[1].content;
+  assert.match(rawOnly, /我真发过的消息（一行一条）：\n冲\n害/);
+  assert.doesNotMatch(buildReplyMessages(base)[1].content, /说话的样子/);
+  assert.equal(voiceText({ raw: "", card: "" }), "");
+});
+
+test("我的口吻：快捷指令版是单行、能安全拼进 JSON", () => {
+  const s = shortcutVoice({ card: '爱说"绝了"\\；\t句子短', examples: ["第一行", "第二\r\n行", "\u2028怪字符"] });
+  assert.doesNotMatch(s, /[\n\r"\\]/);
+  assert.equal(JSON.parse(`"${s}"`), s);
+  assert.match(s, /口吻：爱说”绝了”；/);
+  assert.match(SHORTCUT_PROMPT, new RegExp(VOICE_MARK + "$"));
+});
+
+test("Store：口吻存在设置里，刷新还在", () => {
+  const ls = new MemLS();
+  const st = new Store(ls);
+  assert.equal(st.prefs.voice, null);
+  st.setVoice({ raw: "冲" });
+  st.setVoice({ card: "短" });
+  assert.deepEqual(new Store(ls).prefs.voice.raw, "冲");
+  assert.deepEqual(new Store(ls).prefs.voice.card, "短");
 });

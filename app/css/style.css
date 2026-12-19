@@ -173,3 +173,5 @@ a.btnlike { display: inline-block; text-decoration: none; border-radius: 10px; p
 a.btnlike.primary { background: var(--ac); color: #1a0f10; }
 button.wx { margin: 0 0 4px; }
 #wechat { scroll-margin-top: 70px; }
+/* 从别的页跳到某张卡片时，别让标题躲在顶部栏下面 */
+.card[id] { scroll-margin-top: 76px; }
