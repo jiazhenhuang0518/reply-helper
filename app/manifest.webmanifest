@@ -1,0 +1,16 @@
+{
+  "name": "高情商回复",
+  "short_name": "高情商回复",
+  "description": "粘贴她的消息或聊天截图，AI 帮你读懂她，给 3 条真诚、高情商的回复。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f0c0d",
+  "theme_color": "#0f0c0d",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
